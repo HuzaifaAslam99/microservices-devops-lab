@@ -1,0 +1,45 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: appdb
+      POSTGRES_USER: appuser
+      POSTGRES_PASSWORD: apppassword
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  auth-service:
+    build: ./services/auth-service
+    environment:
+      DATABASE_URL: postgresql://appuser:apppassword@postgres:5432/appdb
+    ports:
+      - "5001:5001"
+    depends_on:
+      - postgres
+
+  order-service:
+    build: ./services/order-service
+    environment:
+      DATABASE_URL: postgresql://appuser:apppassword@postgres:5432/appdb
+      AUTH_SERVICE_URL: http://auth-service:5001
+    ports:
+      - "5002:5002"
+    depends_on:
+      - postgres
+      - auth-service
+
+  web-frontend:
+    build: ./services/web-frontend
+    environment:
+      AUTH_SERVICE_URL: http://auth-service:5001
+      ORDER_SERVICE_URL: http://order-service:5002
+    ports:
+      - "5000:5000"
+    depends_on:
+      - auth-service
+      - order-service
+
+volumes:
+  pgdata:
